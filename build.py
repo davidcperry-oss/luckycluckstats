@@ -8,6 +8,7 @@ Writes: index.html, powerball-number-frequency/index.html, sitemap.xml
 """
 import argparse
 import csv
+import hashlib
 import io
 import json
 import sys
@@ -28,6 +29,8 @@ SOURCE_PAGE = "https://data.ny.gov/d/d6yy-54nr"
 FORMAT_START = date(2015, 10, 7)
 WHITE_MAX, RED_MAX = 69, 26
 ROOT = Path(__file__).resolve().parent
+# Changes whenever styles.css changes, so browsers never pair new pages with an old cached stylesheet.
+CSS_VERSION = hashlib.md5((ROOT / "styles.css").read_bytes()).hexdigest()[:8]
 
 
 def parse_date(text):
@@ -134,7 +137,7 @@ def head(title, description, path, prefix, extra=""):
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{prefix}styles.css">
+<link rel="stylesheet" href="{prefix}styles.css?v={CSS_VERSION}">
 {extra}</head>
 <body>
 <header class="site-header">
