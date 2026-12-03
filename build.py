@@ -367,7 +367,7 @@ def build_frequency(draws):
 
 
 PRIVACY_UPDATED = date(2026, 12, 2)
-CONTACT_URL = "https://www.peoplecapitalmgt.com/#contact"
+CONTACT_EMAIL = "support@peoplecapitalmgt.com"
 
 
 def build_privacy():
@@ -407,7 +407,7 @@ def build_privacy():
     <p>If this policy changes, the new version will be posted on this page with a new date.</p>
 
     <h2>Contact</h2>
-    <p>Questions about this policy can be sent to People Capital Management LLC through the <a href="{CONTACT_URL}">contact form on our website</a>.</p>
+    <p>Questions about this policy can be sent to People Capital Management LLC at <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a>.</p>
   </div>
 </section>
 </main>
