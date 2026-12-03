@@ -2,7 +2,10 @@ name: Rebuild stats pages
 
 on:
   schedule:
-    - cron: "23 13 * * *" # daily, the morning after each drawing (13:23 UTC)
+    # Three times a day, so a late data update or a skipped run is picked up within hours.
+    - cron: "23 9 * * *"
+    - cron: "23 14 * * *"
+    - cron: "23 20 * * *"
   workflow_dispatch:
   push:
     branches: [main]
