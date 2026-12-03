@@ -208,3 +208,8 @@ tbody th { font-family: var(--display); font-weight: 800; }
 .shots-nav:focus-visible { outline: 3px solid var(--royal); outline-offset: 3px; }
 @media (hover: none), (max-width: 40rem) { .shots-nav { display: none; } }
 @media (prefers-reduced-motion: reduce) { .shots-frame::before, .shots-frame::after { transition: none; } }
+
+/* Official App Store badge: shown unmodified, at least 40px tall, with clear space around it */
+.badge { display: inline-block; border-radius: 0.6rem; margin: 0.25rem 0; }
+.badge img { display: block; height: 3.5rem; width: auto; }
+.badge:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }

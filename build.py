@@ -259,7 +259,7 @@ def build_home(draws, mega=None):
     <h1>Would your lucky numbers have ever won?</h1>
     <p class="lede">Lucky Cluck checks your numbers against thousands of past Powerball and Mega Millions drawings and shows every hit and every dollar.</p>
     <div class="hero-actions">
-      <a class="button" href="{APP_URL}">Get Lucky Cluck on the App Store</a>
+      <a class="badge" href="{APP_URL}"><img src="img/app-store-badge.svg" alt="Download Lucky Cluck on the App Store" width="120" height="40"></a>
       <span class="price-note">$2.99 once. No ads, no subscriptions.</span>
     </div>
     <div class="draws">
@@ -433,7 +433,7 @@ def build_frequency(draws):
     <div class="callout">
       <h2>Check your own numbers</h2>
       <p>Lucky Cluck backtests any set of numbers against every past Powerball and Mega Millions drawing and shows what they would have won. $2.99 once, with no ads and no subscriptions.</p>
-      <a class="button" href="{APP_URL}">Get Lucky Cluck on the App Store</a>
+      <a class="badge" href="{APP_URL}"><img src="../img/app-store-badge.svg" alt="Download Lucky Cluck on the App Store" width="120" height="40"></a>
     </div>
   </div>
 </section>
