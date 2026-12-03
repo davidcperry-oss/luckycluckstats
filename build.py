@@ -20,6 +20,7 @@ SITE = "https://luckycluckstats.com"
 APP_ID = "6800080580"
 APP_URL = "https://apps.apple.com/us/app/lucky-cluck-lottery-stats/id6800080580"
 DATA_URL = "https://data.ny.gov/resource/d6yy-54nr.csv?$limit=50000"
+MM_URL = "https://data.ny.gov/resource/5xaw-6ayf.csv?$order=draw_date%20DESC&$limit=5"
 SOURCE_PAGE = "https://data.ny.gov/d/d6yy-54nr"
 
 # Powerball has used 5 of 69 white balls plus 1 of 26 red balls since this date.
@@ -64,6 +65,30 @@ def load_draws(raw):
     if len(ordered) < 1000:
         raise ValueError(f"only {len(ordered)} drawings parsed; refusing to publish")
     return ordered
+
+
+def load_latest_mega(raw):
+    """Returns (date, [w1..w5], mega_ball) for the newest Mega Millions drawing."""
+    reader = csv.reader(io.StringIO(raw))
+    header = [h.strip().lower().replace(" ", "_") for h in next(reader)]
+    d_col, n_col, m_col = header.index("draw_date"), header.index("winning_numbers"), header.index("mega_ball")
+    rows = []
+    for row in reader:
+        if len(row) <= max(d_col, n_col, m_col) or not row[d_col].strip():
+            continue
+        white, mega = [int(n) for n in row[n_col].split()], int(row[m_col])
+        if len(set(white)) != 5 or not all(1 <= n <= 70 for n in white) or not 1 <= mega <= 25:
+            raise ValueError(f"bad Mega Millions row {row}")
+        rows.append((parse_date(row[d_col]), white, mega))
+    if not rows:
+        raise ValueError("no Mega Millions drawings found")
+    return max(rows, key=lambda r: r[0])
+
+
+def fetch(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "luckycluckstats-build"})
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        return resp.read().decode("utf-8")
 
 
 def tally(draws, top, pick):
@@ -137,13 +162,20 @@ def footer(prefix):
 """
 
 
-def balls(white, red):
+def balls(white, special, cls="red", name="Powerball"):
     items = "".join(f'<li class="ball">{n}</li>' for n in white)
-    return f'<ul class="balls">{items}<li class="ball red" aria-label="Powerball {red}">{red}</li></ul>'
+    return f'<ul class="balls">{items}<li class="ball {cls}" aria-label="{name} {special}">{special}</li></ul>'
 
 
-def build_home(draws):
+def build_home(draws, mega=None):
     day, white, red = draws[0]
+    mega_html = ""
+    if mega:
+        mega_html = f"""
+      <div class="draw">
+        <p class="draw-label">Latest Mega Millions drawing in our data: {long_date(mega[0])}</p>
+        {balls(mega[1], mega[2], "mega", "Mega Ball")}
+      </div>"""
     schema = {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
@@ -194,9 +226,11 @@ def build_home(draws):
       <a class="button" href="{APP_URL}">Get Lucky Cluck on the App Store</a>
       <span class="price-note">$2.99 once. No ads, no subscriptions.</span>
     </div>
-    <div class="draw">
-      <p class="draw-label">Latest Powerball drawing in our data: {long_date(day)}</p>
-      {balls(white, red)}
+    <div class="draws">
+      <div class="draw">
+        <p class="draw-label">Latest Powerball drawing in our data: {long_date(day)}</p>
+        {balls(white, red)}
+      </div>{mega_html}
     </div>
   </div>
 </section>
@@ -423,15 +457,19 @@ def build_sitemap(latest):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--csv", help="build from a local CSV instead of downloading")
+    parser.add_argument("--mm-csv", help="local Mega Millions CSV (only used with --csv)")
     args = parser.parse_args()
     if args.csv:
         raw = Path(args.csv).read_text(encoding="utf-8")
     else:
-        req = urllib.request.Request(DATA_URL, headers={"User-Agent": "luckycluckstats-build"})
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            raw = resp.read().decode("utf-8")
+        raw = fetch(DATA_URL)
     draws = load_draws(raw)
-    (ROOT / "index.html").write_text(build_home(draws), encoding="utf-8")
+    mega = None
+    try:  # the Mega Millions line is optional: leave it off rather than fail the build
+        mega = load_latest_mega(Path(args.mm_csv).read_text(encoding="utf-8") if args.csv else fetch(MM_URL)) if (args.mm_csv or not args.csv) else None
+    except Exception as err:
+        print(f"Mega Millions latest drawing skipped: {err}", file=sys.stderr)
+    (ROOT / "index.html").write_text(build_home(draws, mega), encoding="utf-8")
     out = ROOT / "powerball-number-frequency"
     out.mkdir(exist_ok=True)
     (out / "index.html").write_text(build_frequency(draws), encoding="utf-8")
@@ -439,7 +477,7 @@ def main():
     priv.mkdir(exist_ok=True)
     (priv / "index.html").write_text(build_privacy(), encoding="utf-8")
     (ROOT / "sitemap.xml").write_text(build_sitemap(draws[0][0]), encoding="utf-8")
-    print(f"Built from {len(draws)} drawings, latest {draws[0][0]}")
+    print(f"Built from {len(draws)} drawings, latest {draws[0][0]}; Mega Millions latest {mega[0] if mega else 'none'}")
 
 
 if __name__ == "__main__":
