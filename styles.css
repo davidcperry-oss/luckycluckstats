@@ -143,3 +143,22 @@ tbody th { font-family: var(--display); font-weight: 800; }
 .policy h2 { font-size: 1.5rem; margin-top: 2.5rem; }
 .policy h2:first-child { margin-top: 0; }
 .policy h2 + p { margin-top: 0.75rem; }
+
+/* Screenshot strip */
+.shots-section { padding-bottom: 3rem; }
+.shots {
+  list-style: none; margin: 2rem 0 0; display: flex; gap: 1.25rem;
+  overflow-x: auto; scroll-snap-type: x proximity;
+  padding: 0.25rem max(1.25rem, calc((100vw - 68rem) / 2 + 1.25rem)) 1.5rem;
+}
+.shots li { flex: 0 0 auto; width: 15rem; scroll-snap-align: start; }
+.shots figure { margin: 0; }
+.shots img { display: block; width: 100%; height: auto; border-radius: 1.75rem; border: 1px solid var(--line); background: #111; }
+.shots figcaption { margin-top: 0.75rem; font-weight: 600; font-size: 0.95rem; }
+.shots:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
+.shots { scroll-padding-inline: max(1.25rem, calc((100vw - 68rem) / 2 + 1.25rem)); }
+@media (max-width: 30rem) {
+  .site-header .wrap { gap: 0.75rem; }
+  .brand { font-size: 1.1rem; }
+  .site-nav { gap: 0.75rem; font-size: 0.85rem; }
+}

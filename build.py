@@ -166,6 +166,20 @@ def build_home(draws):
         ("Pattern analytics", "Dig into odd and even splits, draw sum distributions, and number property ratios."),
         ("PDF reports", "Export your analysis to share with your pool or keep for your records."),
     ]
+    shots = [
+        ("backtest", "Backtest your numbers", "My Tickets screen showing a set of numbers checked against 1,431 past Powerball drawings, with 63 wins totaling $264"),
+        ("dashboard", "Latest draw and prize tiers", "Dashboard showing the most recent Powerball drawing, estimated jackpot, and prize tiers"),
+        ("frequency", "Number frequency", "Frequency screen showing how many times each Powerball number has been drawn"),
+        ("trends", "Rolling trends", "Trends chart comparing how often three Mega Millions numbers appeared in the last 30 drawings"),
+        ("strategies", "How strategies really performed", "Table comparing each number-picking strategy with a random baseline across past drawings"),
+        ("jackpot-calculator", "Jackpot take-home calculator", "Calculator estimating lump sum and annuity payouts after federal and state tax"),
+        ("draw-history", "Draw history and winners by state", "Map of Mega Millions jackpot wins by state above a list of recent drawings"),
+    ]
+    shots_html = "".join(
+        f'<li><figure><img src="img/{name}.webp" alt="{escape(alt)}" width="600" height="1304" loading="lazy">'
+        f"<figcaption>{escape(cap)}</figcaption></figure></li>"
+        for name, cap, alt in shots
+    )
     feature_html = "".join(f"<li><h3>{escape(t)}</h3><p>{escape(d)}</p></li>" for t, d in features)
     return head(
         "Lucky Cluck: Powerball and Mega Millions Stats App",
@@ -187,7 +201,15 @@ def build_home(draws):
   </div>
 </section>
 
-<section class="section">
+<section class="section shots-section">
+  <div class="wrap">
+    <h2>Inside the app</h2>
+    <p class="section-intro">Real screens from Lucky Cluck on iPhone. Scroll sideways to see more.</p>
+  </div>
+  <ul class="shots" tabindex="0" aria-label="App screenshots">{shots_html}</ul>
+</section>
+
+<section class="section tint">
   <div class="wrap">
     <h2>What the app does</h2>
     <p class="section-intro">Every feature works for both Powerball and Mega Millions, on iPhone, iPad, and Mac.</p>
@@ -195,7 +217,7 @@ def build_home(draws):
   </div>
 </section>
 
-<section class="section tint">
+<section class="section">
   <div class="wrap">
     <h2>Free stats on this site</h2>
     <p class="section-intro">Rebuilt from public draw records, no app required.</p>
@@ -205,7 +227,7 @@ def build_home(draws):
   </div>
 </section>
 
-<section class="section">
+<section class="section tint">
   <div class="wrap narrow">
     <h2>Honest by design</h2>
     <p>Lottery drawings are random, independent events. Past results do not predict future outcomes, and no formula can guarantee a win.</p>
