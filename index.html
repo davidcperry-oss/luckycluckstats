@@ -20,7 +20,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=0dee446f">
+<link rel="stylesheet" href="styles.css?v=3263861f">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Lucky Cluck: Lottery Stats", "description": "Backtest your numbers against thousands of past Powerball and Mega Millions drawings. No ads, no subscriptions, one purchase.", "applicationCategory": "EntertainmentApplication", "operatingSystem": "iOS 18.6 or later, iPadOS 18.6 or later, macOS 15.6 or later", "url": "https://luckycluckstats.com/", "downloadUrl": "https://apps.apple.com/us/app/lucky-cluck-lottery-stats/id6800080580", "offers": {"@type": "Offer", "price": "2.99", "priceCurrency": "USD"}, "author": {"@type": "Organization", "name": "People Capital Management LLC"}}</script>
 </head>
 <body>
@@ -59,7 +59,37 @@
   <div class="wrap">
     <h2>Inside the app</h2>
     <p class="section-intro">Real screens from Lucky Cluck on iPhone. Scroll sideways to see more.</p>
-    <ul class="shots" tabindex="0" aria-label="App screenshots"><li><figure><img src="img/backtest.webp" alt="My Tickets screen showing a set of numbers checked against 1,431 past Powerball drawings, with 63 wins totaling $264" width="600" height="1304" loading="lazy"><figcaption>Backtest your numbers</figcaption></figure></li><li><figure><img src="img/dashboard.webp" alt="Dashboard showing the most recent Powerball drawing, estimated jackpot, and prize tiers" width="600" height="1304" loading="lazy"><figcaption>Latest draw and prize tiers</figcaption></figure></li><li><figure><img src="img/frequency.webp" alt="Frequency screen showing how many times each Powerball number has been drawn" width="600" height="1304" loading="lazy"><figcaption>Number frequency</figcaption></figure></li><li><figure><img src="img/trends.webp" alt="Trends chart comparing how often three Mega Millions numbers appeared in the last 30 drawings" width="600" height="1304" loading="lazy"><figcaption>Rolling trends</figcaption></figure></li><li><figure><img src="img/strategies.webp" alt="Table comparing each number-picking strategy with a random baseline across past drawings" width="600" height="1304" loading="lazy"><figcaption>How strategies really performed</figcaption></figure></li><li><figure><img src="img/jackpot-calculator.webp" alt="Calculator estimating lump sum and annuity payouts after federal and state tax" width="600" height="1304" loading="lazy"><figcaption>Jackpot take-home calculator</figcaption></figure></li><li><figure><img src="img/draw-history.webp" alt="Map of Mega Millions jackpot wins by state above a list of recent drawings" width="600" height="1304" loading="lazy"><figcaption>Draw history and winners by state</figcaption></figure></li></ul>
+    <div class="shots-frame">
+      <button class="shots-nav prev" type="button" aria-label="Previous screenshots" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <ul class="shots" tabindex="0" aria-label="App screenshots"><li><figure><img src="img/backtest.webp" alt="My Tickets screen showing a set of numbers checked against 1,431 past Powerball drawings, with 63 wins totaling $264" width="600" height="1304" loading="lazy"><figcaption>Backtest your numbers</figcaption></figure></li><li><figure><img src="img/dashboard.webp" alt="Dashboard showing the most recent Powerball drawing, estimated jackpot, and prize tiers" width="600" height="1304" loading="lazy"><figcaption>Latest draw and prize tiers</figcaption></figure></li><li><figure><img src="img/frequency.webp" alt="Frequency screen showing how many times each Powerball number has been drawn" width="600" height="1304" loading="lazy"><figcaption>Number frequency</figcaption></figure></li><li><figure><img src="img/trends.webp" alt="Trends chart comparing how often three Mega Millions numbers appeared in the last 30 drawings" width="600" height="1304" loading="lazy"><figcaption>Rolling trends</figcaption></figure></li><li><figure><img src="img/strategies.webp" alt="Table comparing each number-picking strategy with a random baseline across past drawings" width="600" height="1304" loading="lazy"><figcaption>How strategies really performed</figcaption></figure></li><li><figure><img src="img/jackpot-calculator.webp" alt="Calculator estimating lump sum and annuity payouts after federal and state tax" width="600" height="1304" loading="lazy"><figcaption>Jackpot take-home calculator</figcaption></figure></li><li><figure><img src="img/draw-history.webp" alt="Map of Mega Millions jackpot wins by state above a list of recent drawings" width="600" height="1304" loading="lazy"><figcaption>Draw history and winners by state</figcaption></figure></li></ul>
+      <button class="shots-nav next" type="button" aria-label="More screenshots" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+<script>
+(function () {
+  var frame = document.querySelector('.shots-frame');
+  if (!frame) return;
+  var list = frame.querySelector('.shots'), prev = frame.querySelector('.prev'), next = frame.querySelector('.next');
+  var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function update() {
+    var max = list.scrollWidth - list.clientWidth;
+    var scrollable = max > 4;
+    prev.hidden = next.hidden = !scrollable;
+    prev.disabled = list.scrollLeft <= 4;
+    next.disabled = list.scrollLeft >= max - 4;
+    frame.classList.toggle('more-right', scrollable && !next.disabled);
+    frame.classList.toggle('more-left', scrollable && !prev.disabled);
+  }
+  function slide(dir) {
+    list.scrollBy({ left: dir * list.clientWidth * 0.8, behavior: calm ? 'auto' : 'smooth' });
+  }
+  prev.addEventListener('click', function () { slide(-1); });
+  next.addEventListener('click', function () { slide(1); });
+  list.addEventListener('scroll', update, { passive: true });
+  window.addEventListener('resize', update);
+  window.addEventListener('load', update);
+  update();
+})();
+</script>
   </div>
 </section>
 
