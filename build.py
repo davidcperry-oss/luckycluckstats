@@ -235,7 +235,7 @@ def build_home(draws, mega=None):
         ("PDF reports", "Export your analysis to share with your pool or keep for your records."),
     ]
     shots = [
-        ("backtest", "Backtest your numbers", "My Tickets screen showing a set of numbers checked against 1,431 past Powerball drawings, with 63 wins totaling $264"),
+        ("backtest", "Backtest your numbers", "My Tickets screen showing a set of numbers checked against past Powerball drawings, showing how many wins and how much each would have paid"),
         ("dashboard", "Latest draw and prize tiers", "Dashboard showing the most recent Powerball drawing, estimated jackpot, and prize tiers"),
         ("frequency", "Number frequency", "Frequency screen showing how many times each Powerball number has been drawn"),
         ("trends", "Rolling trends", "Trends chart comparing how often three Mega Millions numbers appeared in the last 30 drawings"),
@@ -348,7 +348,7 @@ def build_frequency(draws):
     def table(stats, expected, label):
         rows = "".join(
             f'<tr><th scope="row">{n}</th><td>{s["count"]}</td><td>{s["count"] / total:.1%}</td>'
-            f'<td>{s["count"] - expected:+.0f}</td>'
+            f'<td>{(round(s["count"] - expected) or 0):+d}</td>'
             f'<td>{long_date(s["last"]) if s["last"] else "Not yet"}</td>'
             f'<td>{s["since"] if s["since"] is not None else total}</td></tr>'
             for n, s in stats.items()
