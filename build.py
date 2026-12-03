@@ -247,8 +247,8 @@ def build_home(draws, mega=None):
   <div class="wrap">
     <h2>Inside the app</h2>
     <p class="section-intro">Real screens from Lucky Cluck on iPhone. Scroll sideways to see more.</p>
+    <ul class="shots" tabindex="0" aria-label="App screenshots">{shots_html}</ul>
   </div>
-  <ul class="shots" tabindex="0" aria-label="App screenshots">{shots_html}</ul>
 </section>
 
 <section class="section tint">
