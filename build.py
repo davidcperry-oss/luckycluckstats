@@ -112,9 +112,9 @@ def long_date(d):
 
 def heat_style(count, low, high):
     t = 0.5 if high == low else (count - low) / (high - low)
-    a, b = (233, 238, 249), (23, 32, 58)
+    a, b = (233, 234, 249), (30, 27, 110)
     rgb = [round(a[i] + (b[i] - a[i]) * t) for i in range(3)]
-    text = "#fff" if t > 0.45 else "#17203a"
+    text = "#fff" if t > 0.45 else "#15173d"
     return f"background:rgb({rgb[0]},{rgb[1]},{rgb[2]});color:{text}"
 
 

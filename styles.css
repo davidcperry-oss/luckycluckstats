@@ -1,11 +1,14 @@
 :root {
-  --yolk: #ffc83d;
-  --ink: #17203a;
+  --gold: #f7c948;
+  --ink: #15173d;
+  --royal: #2a30c6;
+  --violet: #5a21a8;
+  --night: linear-gradient(90deg, var(--royal), var(--violet));
   --paper: #ffffff;
-  --shell: #f3f5fa;
+  --shell: #f3f3fb;
   --comb: #d62839;
   --muted: #566078;
-  --line: #dfe4ee;
+  --line: #dfe0ef;
   --display: "Bricolage Grotesque", "Arial Narrow", system-ui, sans-serif;
   --body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
@@ -37,7 +40,7 @@ p { margin: 0; }
 p + p { margin-top: 1em; }
 
 /* Header */
-.site-header { background: var(--yolk); }
+.site-header { background: var(--night); color: #fff; }
 .site-header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-top: 1rem; padding-bottom: 1rem; }
 .brand { font-family: var(--display); font-weight: 800; font-size: 1.25rem; text-decoration: none; letter-spacing: -0.02em; }
 .site-nav { display: flex; gap: 1.25rem; font-weight: 600; font-size: 0.975rem; }
@@ -45,9 +48,10 @@ p + p { margin-top: 1em; }
 .site-nav a:hover { text-decoration: underline; }
 
 /* Hero */
-.hero { background: var(--yolk); padding: 2.5rem 0 4rem; }
+.hero { background: var(--night); color: #fff; padding: 2.5rem 0 4rem; position: relative; overflow: hidden; }
+.hero .wrap { position: relative; z-index: 1; }
 .hero h1 { max-width: 14ch; }
-.hero .lede { font-size: 1.25rem; max-width: 34rem; margin-top: 1.5rem; }
+.hero .lede { font-size: 1.25rem; max-width: 34rem; margin-top: 1.5rem; color: var(--gold); font-weight: 600; }
 .hero-actions { margin-top: 2rem; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; }
 .price-note { font-weight: 600; }
 
@@ -60,7 +64,9 @@ p + p { margin-top: 1em; }
   padding: 0.95rem 1.5rem;
   border-radius: 999px;
 }
-.button:hover { background: #26335a; }
+.button:hover { background: #262a66; }
+.hero .button { background: var(--gold); color: var(--ink); }
+.hero .button:hover { background: #ffd968; }
 
 /* Balls */
 .draws { margin-top: 3rem; display: flex; flex-wrap: wrap; gap: 2rem 4rem; }
@@ -71,15 +77,15 @@ p + p { margin-top: 1em; }
   width: 3.5rem; height: 3.5rem;
   border-radius: 50%;
   display: grid; place-items: center;
-  background: #fff;
+  background: radial-gradient(circle at 35% 28%, #fff 0, #fff 30%, #dfe1f0 100%);
   color: var(--ink);
   font-family: var(--display);
   font-weight: 800;
   font-size: 1.35rem;
   font-variant-numeric: tabular-nums;
-  box-shadow: inset 0 -0.3rem 0 rgba(23, 32, 58, 0.12);
+  box-shadow: 0 0.35rem 0.9rem rgba(10, 8, 60, 0.28);
 }
-.ball.red { background: var(--comb); color: #fff; box-shadow: inset 0 -0.3rem 0 rgba(0, 0, 0, 0.18); }
+.ball.red { background: radial-gradient(circle at 35% 28%, #ff6b74 0, var(--comb) 45%, #a8131f 100%); color: #fff; }
 
 /* Sections */
 .section { padding: 4rem 0; }
@@ -98,7 +104,7 @@ p + p { margin-top: 1em; }
 .stat-links span { color: var(--muted); }
 
 /* Frequency page */
-.page-head { background: var(--yolk); padding: 2rem 0 3rem; }
+.page-head { background: var(--night); color: #fff; padding: 2rem 0 3rem; }
 .page-head h1 { font-size: clamp(2.25rem, 6vw, 3.75rem); max-width: 16ch; }
 .page-head .lede { margin-top: 1.25rem; max-width: 38rem; font-size: 1.15rem; }
 .crumbs { font-size: 0.95rem; font-weight: 600; margin-bottom: 1.25rem; }
@@ -110,7 +116,7 @@ p + p { margin-top: 1em; }
 .heat.red-set .ball { border: 3px solid var(--comb); }
 
 .scale { display: flex; align-items: center; gap: 0.6rem; margin-top: 1.5rem; font-size: 0.9rem; color: var(--muted); }
-.scale i { display: block; width: 9rem; height: 0.7rem; border-radius: 999px; background: linear-gradient(90deg, #e9eef9, #17203a); }
+.scale i { display: block; width: 9rem; height: 0.7rem; border-radius: 999px; background: linear-gradient(90deg, #e9eaf9, #1e1b6e); }
 
 .two-up { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 2.5rem; margin-top: 2.5rem; }
 .rank { list-style: none; padding: 0; margin: 1rem 0 0; }
@@ -125,10 +131,10 @@ th:first-child, td:first-child { text-align: left; }
 thead th { font-size: 0.9rem; color: var(--muted); font-weight: 600; border-bottom: 2px solid var(--ink); }
 tbody th { font-family: var(--display); font-weight: 800; }
 
-.callout { background: var(--ink); color: #fff; border-radius: 1.5rem; padding: 2.5rem; display: grid; gap: 1.25rem; justify-items: start; }
-.callout p { max-width: 36rem; color: #d6dcec; }
-.callout .button { background: var(--yolk); color: var(--ink); }
-.callout .button:hover { background: #ffd666; }
+.callout { background: var(--night); color: #fff; border-radius: 1.5rem; padding: 2.5rem; display: grid; gap: 1.25rem; justify-items: start; }
+.callout p { max-width: 36rem; color: #e3e2f8; }
+.callout .button { background: var(--gold); color: var(--ink); }
+.callout .button:hover { background: #ffd968; }
 
 .site-footer { background: var(--shell); padding: 2.5rem 0; font-size: 0.9rem; color: var(--muted); }
 .site-footer p { max-width: 52rem; }
@@ -164,4 +170,19 @@ tbody th { font-family: var(--display); font-weight: 800; }
   .site-nav { gap: 0.75rem; font-size: 0.85rem; }
 }
 
-.ball.mega { background: var(--ink); color: var(--yolk); box-shadow: inset 0 -0.3rem 0 rgba(0, 0, 0, 0.3); }
+.ball.mega { background: radial-gradient(circle at 35% 28%, #fff1b8 0, var(--gold) 45%, #d99a12 100%); color: var(--ink); }
+
+/* Dark header areas: light focus rings, and decorative lottery balls in the hero */
+.site-header a:focus-visible, .hero a:focus-visible, .page-head a:focus-visible, .callout a:focus-visible { outline-color: #fff; }
+.heat .ball, .rank .ball { background: #fff; }
+.hero::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 24% 24% at 36% 32%, rgba(255,255,255,.95), rgba(255,255,255,0)) no-repeat right -4rem top -5rem / 17rem 17rem,
+    radial-gradient(closest-side, #eef0fa 0, #eef0fa 55%, #a9adcf 99%, transparent 100%) no-repeat right -4rem top -5rem / 17rem 17rem,
+    radial-gradient(ellipse 24% 24% at 36% 32%, rgba(255,255,255,.95), rgba(255,255,255,0)) no-repeat right 14rem top 6rem / 9rem 9rem,
+    radial-gradient(closest-side, #e03a48 0, #e03a48 55%, #96101b 99%, transparent 100%) no-repeat right 14rem top 6rem / 9rem 9rem,
+    radial-gradient(ellipse 24% 24% at 36% 32%, rgba(255,255,255,.95), rgba(255,255,255,0)) no-repeat right 2rem top 14rem / 11rem 11rem,
+    radial-gradient(closest-side, #eef0fa 0, #eef0fa 55%, #a9adcf 99%, transparent 100%) no-repeat right 2rem top 14rem / 11rem 11rem;
+}
+@media (max-width: 60rem) { .hero::after { display: none; } }
