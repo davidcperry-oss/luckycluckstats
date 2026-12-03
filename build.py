@@ -175,6 +175,34 @@ def balls(white, special, cls="red", name="Powerball"):
     return f'<ul class="balls">{items}<li class="ball {cls}" aria-label="{name} {special}">{special}</li></ul>'
 
 
+SHOTS_SCRIPT = """<script>
+(function () {
+  var frame = document.querySelector('.shots-frame');
+  if (!frame) return;
+  var list = frame.querySelector('.shots'), prev = frame.querySelector('.prev'), next = frame.querySelector('.next');
+  var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function update() {
+    var max = list.scrollWidth - list.clientWidth;
+    var scrollable = max > 4;
+    prev.hidden = next.hidden = !scrollable;
+    prev.disabled = list.scrollLeft <= 4;
+    next.disabled = list.scrollLeft >= max - 4;
+    frame.classList.toggle('more-right', scrollable && !next.disabled);
+    frame.classList.toggle('more-left', scrollable && !prev.disabled);
+  }
+  function slide(dir) {
+    list.scrollBy({ left: dir * list.clientWidth * 0.8, behavior: calm ? 'auto' : 'smooth' });
+  }
+  prev.addEventListener('click', function () { slide(-1); });
+  next.addEventListener('click', function () { slide(1); });
+  list.addEventListener('scroll', update, { passive: true });
+  window.addEventListener('resize', update);
+  window.addEventListener('load', update);
+  update();
+})();
+</script>"""
+
+
 def build_home(draws, mega=None):
     day, white, red = draws[0]
     mega_html = ""
@@ -247,7 +275,12 @@ def build_home(draws, mega=None):
   <div class="wrap">
     <h2>Inside the app</h2>
     <p class="section-intro">Real screens from Lucky Cluck on iPhone. Scroll sideways to see more.</p>
-    <ul class="shots" tabindex="0" aria-label="App screenshots">{shots_html}</ul>
+    <div class="shots-frame">
+      <button class="shots-nav prev" type="button" aria-label="Previous screenshots" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <ul class="shots" tabindex="0" aria-label="App screenshots">{shots_html}</ul>
+      <button class="shots-nav next" type="button" aria-label="More screenshots" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+{SHOTS_SCRIPT}
   </div>
 </section>
 
