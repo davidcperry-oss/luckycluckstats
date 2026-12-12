@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Builds the luckycluckstats.com pages from public Powerball draw history.
+"""Builds the luckycluckstats.com pages from public Powerball and Mega Millions draw history.
 
 Run with no arguments to download the latest data from data.ny.gov, or pass
---csv path/to/file.csv to build from a local copy. Standard library only.
+--csv path/to/file.csv (and --mm-csv for Mega Millions) to build from local
+copies. Standard library only.
 
-Writes: index.html, powerball-number-frequency/index.html, sitemap.xml
+Writes: index.html, powerball-number-frequency/index.html,
+mega-millions-number-frequency/index.html, privacy/index.html, sitemap.xml
 """
 import argparse
 import csv
@@ -21,13 +23,24 @@ SITE = "https://luckycluckstats.com"
 APP_ID = "6800080580"
 APP_URL = "https://apps.apple.com/us/app/lucky-cluck-lottery-stats/id6800080580"
 DATA_URL = "https://data.ny.gov/resource/d6yy-54nr.csv?$limit=50000"
-MM_URL = "https://data.ny.gov/resource/5xaw-6ayf.csv?$order=draw_date%20DESC&$limit=5"
+MM_DATA_URL = "https://data.ny.gov/resource/5xaw-6ayf.csv?$limit=50000"
 SOURCE_PAGE = "https://data.ny.gov/d/d6yy-54nr"
+MM_SOURCE_PAGE = "https://data.ny.gov/d/5xaw-6ayf"
 
 # Powerball has used 5 of 69 white balls plus 1 of 26 red balls since this date.
 # Earlier drawings used different number ranges, so they are left out.
 FORMAT_START = date(2015, 10, 7)
 WHITE_MAX, RED_MAX = 69, 26
+
+# Mega Millions has drawn 5 of 70 white balls since this date. Earlier drawings
+# used a different range (5 of 75), so they are left out.
+MM_FORMAT_START = date(2017, 10, 31)
+# From this drawing on, the gold Mega Ball is drawn from 1 to 24. Before it, from 1 to 25.
+MM_BALL_CHANGE = date(2025, 4, 8)
+MM_WHITE_MAX, MM_BALL_MAX, MM_OLD_BALL_MAX = 70, 24, 25
+MM_PATH = "mega-millions-number-frequency"
+# Set in main(): the nav, home page, and sitemap only point at the Mega Millions page once it exists.
+HAS_MEGA_PAGE = False
 ROOT = Path(__file__).resolve().parent
 # Changes whenever styles.css changes, so browsers never pair new pages with an old cached stylesheet.
 CSS_VERSION = hashlib.md5((ROOT / "styles.css").read_bytes()).hexdigest()[:8]
@@ -70,22 +83,29 @@ def load_draws(raw):
     return ordered
 
 
-def load_latest_mega(raw):
-    """Returns (date, [w1..w5], mega_ball) for the newest Mega Millions drawing."""
+def load_mega_draws(raw):
+    """Returns [(date, [w1..w5], mega_ball)] newest first, 5-of-70 format only."""
     reader = csv.reader(io.StringIO(raw))
     header = [h.strip().lower().replace(" ", "_") for h in next(reader)]
     d_col, n_col, m_col = header.index("draw_date"), header.index("winning_numbers"), header.index("mega_ball")
-    rows = []
+    draws = {}
     for row in reader:
         if len(row) <= max(d_col, n_col, m_col) or not row[d_col].strip():
             continue
+        day = parse_date(row[d_col])
+        if day < MM_FORMAT_START:
+            continue
         white, mega = [int(n) for n in row[n_col].split()], int(row[m_col])
-        if len(set(white)) != 5 or not all(1 <= n <= 70 for n in white) or not 1 <= mega <= 25:
-            raise ValueError(f"bad Mega Millions row {row}")
-        rows.append((parse_date(row[d_col]), white, mega))
-    if not rows:
-        raise ValueError("no Mega Millions drawings found")
-    return max(rows, key=lambda r: r[0])
+        if len(white) != 5 or len(set(white)) != 5 or not all(1 <= n <= MM_WHITE_MAX for n in white):
+            raise ValueError(f"{day}: bad Mega Millions white balls {white}")
+        top = MM_BALL_MAX if day >= MM_BALL_CHANGE else MM_OLD_BALL_MAX
+        if not 1 <= mega <= top:
+            raise ValueError(f"{day}: bad Mega Ball {mega}")
+        draws[day] = (day, white, mega)
+    ordered = sorted(draws.values(), key=lambda d: d[0], reverse=True)
+    if len(ordered) < 800:
+        raise ValueError(f"only {len(ordered)} Mega Millions drawings parsed; refusing to publish")
+    return ordered
 
 
 def fetch(url):
@@ -118,8 +138,46 @@ def heat_style(count, low, high):
     return f"background:rgb({rgb[0]},{rgb[1]},{rgb[2]});color:{text}"
 
 
+def heat_grid(stats, cls=""):
+    counts = [s["count"] for s in stats.values()]
+    low, high = min(counts), max(counts)
+    cells = "".join(
+        f'<li><span class="ball" style="{heat_style(s["count"], low, high)}">{n}</span>'
+        f'<span class="count">{s["count"]}</span></li>'
+        for n, s in stats.items()
+    )
+    return f'<ul class="heat {cls}">{cells}</ul>'
+
+
+def ranked(stats, total, reverse):
+    order = sorted(stats.items(), key=lambda kv: (-kv[1]["count"] if reverse else kv[1]["count"], kv[0]))[:10]
+    rows = "".join(
+        f'<li><span class="ball">{n}</span><span>{s["count"] / total:.1%} of drawings</span>'
+        f'<span class="n">{s["count"]} times</span></li>'
+        for n, s in order
+    )
+    return f'<ol class="rank">{rows}</ol>', order
+
+
+def stat_table(stats, total, expected, label):
+    rows = "".join(
+        f'<tr><th scope="row">{n}</th><td>{s["count"]}</td><td>{s["count"] / total:.1%}</td>'
+        f'<td>{(round(s["count"] - expected) or 0):+d}</td>'
+        f'<td>{long_date(s["last"]) if s["last"] else "Not yet"}</td>'
+        f'<td>{s["since"] if s["since"] is not None else total}</td></tr>'
+        for n, s in stats.items()
+    )
+    return (
+        '<div class="table-scroll"><table><thead><tr>'
+        f'<th scope="col">{label}</th><th scope="col">Times drawn</th><th scope="col">Share of drawings</th>'
+        '<th scope="col">Versus average</th><th scope="col">Last drawn</th><th scope="col">Drawings since</th>'
+        f'</tr></thead><tbody>{rows}</tbody></table></div>'
+    )
+
+
 def head(title, description, path, prefix, extra=""):
     url = f"{SITE}{path}"
+    mega_link = f'\n      <a href="{prefix}{MM_PATH}/">Mega Millions</a>' if HAS_MEGA_PAGE else ""
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -149,7 +207,7 @@ def head(title, description, path, prefix, extra=""):
   <div class="wrap">
     <a class="brand" href="{prefix or './'}">Lucky Cluck</a>
     <nav class="site-nav" aria-label="Main">
-      <a href="{prefix}powerball-number-frequency/">Powerball frequency</a>
+      <a href="{prefix}powerball-number-frequency/">Powerball</a>{mega_link}
       <a href="{APP_URL}">Get the app</a>
     </nav>
   </div>
@@ -157,10 +215,10 @@ def head(title, description, path, prefix, extra=""):
 """
 
 
-def footer(prefix):
+def footer(prefix, source=SOURCE_PAGE):
     return f"""<footer class="site-footer">
   <div class="wrap">
-    <p>Lottery drawings are random, independent events. Past results do not predict future outcomes, and no number is due. Draw history comes from public records published at <a href="{SOURCE_PAGE}">data.ny.gov</a>.</p>
+    <p>Lottery drawings are random, independent events. Past results do not predict future outcomes, and no number is due. Draw history comes from public records published at <a href="{source}">data.ny.gov</a>.</p>
     <p>Lucky Cluck is an independent tool from People Capital Management LLC. It is not affiliated with or endorsed by the Multi-State Lottery Association, the Mega Millions Consortium, or any state lottery. Powerball and Mega Millions are trademarks of their respective owners. For entertainment and informational purposes only. You must be 18 or older to play.</p>
     <p><a href="{prefix}privacy/">Privacy policy</a></p>
   </div>
@@ -203,8 +261,13 @@ SHOTS_SCRIPT = """<script>
 </script>"""
 
 
-def build_home(draws, mega=None):
+def build_home(draws, mega=None, mega_total=None):
     day, white, red = draws[0]
+    mega_stat_link = ""
+    if HAS_MEGA_PAGE:
+        span = f"How often each number has been drawn across {mega_total:,} drawings" if mega_total else "How often each number has been drawn"
+        mega_stat_link = f"""
+      <li><a href="{MM_PATH}/"><strong>Mega Millions number frequency</strong><span>{span}</span></a></li>"""
     mega_html = ""
     if mega:
         mega_html = f"""
@@ -297,7 +360,7 @@ def build_home(draws, mega=None):
     <h2>Free stats on this site</h2>
     <p class="section-intro">Rebuilt from public draw records, no app required.</p>
     <ul class="stat-links">
-      <li><a href="powerball-number-frequency/"><strong>Powerball number frequency</strong><span>How often each number has been drawn across {len(draws):,} drawings</span></a></li>
+      <li><a href="powerball-number-frequency/"><strong>Powerball number frequency</strong><span>How often each number has been drawn across {len(draws):,} drawings</span></a></li>{mega_stat_link}
     </ul>
   </div>
 </section>
@@ -323,43 +386,21 @@ def build_frequency(draws):
     expected_white = total * 5 / WHITE_MAX
     expected_red = total / RED_MAX
 
-    def grid(stats, cls=""):
-        counts = [s["count"] for s in stats.values()]
-        low, high = min(counts), max(counts)
-        cells = "".join(
-            f'<li><span class="ball" style="{heat_style(s["count"], low, high)}">{n}</span>'
-            f'<span class="count">{s["count"]}</span></li>'
-            for n, s in stats.items()
-        )
-        return f'<ul class="heat {cls}">{cells}</ul>'
+    most_html, most = ranked(white, total, True)
+    least_html, least = ranked(white, total, False)
 
-    def ranked(stats, reverse):
-        order = sorted(stats.items(), key=lambda kv: (-kv[1]["count"] if reverse else kv[1]["count"], kv[0]))[:10]
-        rows = "".join(
-            f'<li><span class="ball">{n}</span><span>{s["count"] / total:.1%} of drawings</span>'
-            f'<span class="n">{s["count"]} times</span></li>'
-            for n, s in order
-        )
-        return f'<ol class="rank">{rows}</ol>', order
-
-    most_html, most = ranked(white, True)
-    least_html, least = ranked(white, False)
-
-    def table(stats, expected, label):
-        rows = "".join(
-            f'<tr><th scope="row">{n}</th><td>{s["count"]}</td><td>{s["count"] / total:.1%}</td>'
-            f'<td>{(round(s["count"] - expected) or 0):+d}</td>'
-            f'<td>{long_date(s["last"]) if s["last"] else "Not yet"}</td>'
-            f'<td>{s["since"] if s["since"] is not None else total}</td></tr>'
-            for n, s in stats.items()
-        )
-        return (
-            '<div class="table-scroll"><table><thead><tr>'
-            f'<th scope="col">{label}</th><th scope="col">Times drawn</th><th scope="col">Share of drawings</th>'
-            '<th scope="col">Versus average</th><th scope="col">Last drawn</th><th scope="col">Drawings since</th>'
-            f'</tr></thead><tbody>{rows}</tbody></table></div>'
-        )
-
+    more_stats = ""
+    if HAS_MEGA_PAGE:
+        more_stats = f"""
+<section class="section tint">
+  <div class="wrap">
+    <h2>More free stats</h2>
+    <ul class="stat-links">
+      <li><a href="../{MM_PATH}/"><strong>Mega Millions number frequency</strong><span>The same counts for the other big jackpot game</span></a></li>
+    </ul>
+  </div>
+</section>
+"""
     top_n, top_s = most[0]
     low_n, low_s = least[0]
     description = (
@@ -386,7 +427,7 @@ def build_frequency(draws):
   <div class="wrap">
     <h2>Main numbers, 1 to 69</h2>
     <p class="section-intro">Darker balls have been drawn more often. The figure under each ball is the number of drawings it has appeared in. An average number has appeared about {expected_white:.0f} times.</p>
-    {grid(white)}
+    {heat_grid(white)}
     <p class="scale"><span>Drawn least ({low_s['count']})</span><i></i><span>Drawn most ({top_s['count']})</span></p>
 
     <div class="two-up">
@@ -400,7 +441,7 @@ def build_frequency(draws):
   <div class="wrap">
     <h2>The red Powerball, 1 to 26</h2>
     <p class="section-intro">The Powerball is drawn from its own set of 26. An average Powerball number has come up about {expected_red:.0f} times.</p>
-    {grid(red, "red-set")}
+    {heat_grid(red, "red-set")}
   </div>
 </section>
 
@@ -417,17 +458,17 @@ def build_frequency(draws):
   <div class="wrap">
     <h2>Every main number</h2>
     <p class="section-intro">Versus average shows how many more or fewer times a number has been drawn than the {expected_white:.0f} expected. Drawings since counts how many drawings have passed since it last appeared.</p>
-    {table(white, expected_white, "Number")}
+    {stat_table(white, total, expected_white, "Number")}
   </div>
 </section>
 
 <section class="section">
   <div class="wrap">
     <h2>Every Powerball</h2>
-    {table(red, expected_red, "Powerball")}
+    {stat_table(red, total, expected_red, "Powerball")}
   </div>
 </section>
-
+{more_stats}
 <section class="section">
   <div class="wrap">
     <div class="callout">
@@ -439,6 +480,130 @@ def build_frequency(draws):
 </section>
 </main>
 """ + footer("../")
+
+
+def build_mega_frequency(draws):
+    total = len(draws)
+    latest, white_latest, mega_latest = draws[0]
+    white = tally(draws, MM_WHITE_MAX, lambda d: d[1])
+    gold = tally(draws, MM_OLD_BALL_MAX, lambda d: [d[2]])
+    assert sum(s["count"] for s in white.values()) == total * 5
+    assert sum(s["count"] for s in gold.values()) == total
+    # Mega Ball 25 left the game on MM_BALL_CHANGE, so it is reported separately instead of ranked.
+    retired = gold.pop(MM_OLD_BALL_MAX)
+    new_era = sum(1 for d in draws if d[0] >= MM_BALL_CHANGE)
+    old_era = total - new_era
+    expected_white = total * 5 / MM_WHITE_MAX
+    # Numbers 1 to 24 had a 1 in 25 chance in each older drawing and a 1 in 24 chance in each newer one.
+    expected_gold = old_era / MM_OLD_BALL_MAX + new_era / MM_BALL_MAX
+
+    most_html, most = ranked(white, total, True)
+    least_html, least = ranked(white, total, False)
+    top_n, top_s = most[0]
+    low_n, low_s = least[0]
+    gold_top = max(gold.items(), key=lambda kv: (kv[1]["count"], -kv[0]))
+    gold_low = min(gold.items(), key=lambda kv: (kv[1]["count"], kv[0]))
+    times = lambda n: "once" if n == 1 else f"{n} times"
+    retired_note = (
+        f"Mega Ball 25 came up {times(retired['count'])} in the {old_era:,} drawings it was part of, most recently on {long_date(retired['last'])}."
+        if retired["last"] else
+        f"Mega Ball 25 was never drawn in the {old_era:,} drawings it was part of."
+    )
+    description = (
+        f"The most common Mega Millions numbers across {total:,} drawings since October 2017. "
+        f"Most drawn: {top_n} ({top_s['count']} times). Updated through {long_date(latest)}."
+    )
+    return head(
+        "Mega Millions Number Frequency: Most Common Numbers | Lucky Cluck",
+        description, f"/{MM_PATH}/", "../",
+    ) + f"""<main>
+<section class="page-head">
+  <div class="wrap">
+    <p class="crumbs"><a href="../">Lucky Cluck</a> / Mega Millions number frequency</p>
+    <h1>Mega Millions number frequency</h1>
+    <p class="lede">The most common Mega Millions numbers, and the least common, counted across all {total:,} drawings since the game moved to 70 white balls on {long_date(MM_FORMAT_START)}. Updated through the {long_date(latest)} drawing.</p>
+    <div class="draw">
+      <p class="draw-label">Latest drawing in our data: {long_date(latest)}</p>
+      {balls(white_latest, mega_latest, "mega", "Mega Ball")}
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <h2>White balls, 1 to 70</h2>
+    <p class="section-intro">The darker the ball, the more drawings it has appeared in. The count sits under each ball. If every number came up equally often, each would be at about {expected_white:.0f}.</p>
+    {heat_grid(white)}
+    <p class="scale"><span>Drawn least ({low_s['count']})</span><i></i><span>Drawn most ({top_s['count']})</span></p>
+
+    <div class="two-up">
+      <div><h3>Most common Mega Millions numbers</h3>{most_html}</div>
+      <div><h3>Least common Mega Millions numbers</h3>{least_html}</div>
+    </div>
+  </div>
+</section>
+
+<section class="section tint">
+  <div class="wrap">
+    <h2>The gold Mega Ball, 1 to 24</h2>
+    <p class="section-intro">The Mega Ball comes from a second, smaller set. So far {gold_top[0]} has been drawn most ({gold_top[1]['count']} times) and {gold_low[0]} least ({gold_low[1]['count']} times), against an even share of about {expected_gold:.0f}.</p>
+    {heat_grid(gold, "mega-set")}
+    <p class="note">{retired_note} It was removed from the game on {long_date(MM_BALL_CHANGE)}, so it is not ranked here.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap narrow">
+    <h2>Why the count starts in 2017</h2>
+    <p>Mega Millions has changed its number ranges several times since it began. Until October 2017 players chose from 75 white balls, so numbers 71 to 75 existed then and do not now. Mixing those years in would compare numbers that never had the same number of chances.</p>
+    <p>Starting at {long_date(MM_FORMAT_START)} keeps the white ball counts fair: all 70 numbers have been in every one of these {total:,} drawings.</p>
+    <p>The Mega Ball changed once more. From {long_date(MM_BALL_CHANGE)} it is drawn from 24 numbers instead of 25. Numbers 1 to 24 were in the machine for every drawing counted here, so they can still be compared with each other. Their average allows for the slightly better chance each has had since the change: 1 in 25 for {old_era:,} drawings, then 1 in 24 for {new_era:,}.</p>
+  </div>
+</section>
+
+<section class="section tint">
+  <div class="wrap narrow">
+    <h2>Reading the numbers honestly</h2>
+    <p>Each white ball has a 5 in 70 chance (about 7.1%) in any drawing. Across {total:,} drawings that comes to roughly {expected_white:.0f} appearances apiece, and the real counts scatter around that figure, from {low_s['count']} for number {low_n} up to {top_s['count']} for number {top_n}.</p>
+    <p>That scatter is what chance looks like at this sample size. It is not evidence that {top_n} is favored or that {low_n} is overdue. The balls carry no memory from one Tuesday or Friday to the next, and the most common number so far is exactly as likely as any other in the next drawing.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <h2>Every white ball</h2>
+    <p class="section-intro">Versus average is how far a number sits above or below the {expected_white:.0f} appearances an even split would give. Drawings since is how many drawings have gone by since it last came up.</p>
+    {stat_table(white, total, expected_white, "Number")}
+  </div>
+</section>
+
+<section class="section tint">
+  <div class="wrap">
+    <h2>Every Mega Ball</h2>
+    {stat_table(gold, total, expected_gold, "Mega Ball")}
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <h2>More free stats</h2>
+    <ul class="stat-links">
+      <li><a href="../powerball-number-frequency/"><strong>Powerball number frequency</strong><span>The same counts for the other big jackpot game</span></a></li>
+    </ul>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="callout">
+      <h2>See what your numbers would have won</h2>
+      <p>The Lucky Cluck app checks any line you enter against every past Mega Millions and Powerball drawing and adds up the prizes. $2.99 once, with no ads and no subscriptions.</p>
+      <a class="badge" href="{APP_URL}"><img src="../img/app-store-badge.svg" alt="Download Lucky Cluck on the App Store" width="120" height="40"></a>
+    </div>
+  </div>
+</section>
+</main>
+""" + footer("../", MM_SOURCE_PAGE)
 
 
 PRIVACY_UPDATED = date(2026, 12, 2)
@@ -490,7 +655,7 @@ def build_privacy():
 
 
 def build_sitemap(latest):
-    pages = ["/", "/powerball-number-frequency/", "/privacy/"]
+    pages = ["/", "/powerball-number-frequency/"] + ([f"/{MM_PATH}/"] if HAS_MEGA_PAGE else []) + ["/privacy/"]
     urls = "".join(f"<url><loc>{SITE}{p}</loc><lastmod>{latest.isoformat()}</lastmod></url>" for p in pages)
     return f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>\n'
 
@@ -505,12 +670,21 @@ def main():
     else:
         raw = fetch(DATA_URL)
     draws = load_draws(raw)
-    mega = None
-    try:  # the Mega Millions line is optional: leave it off rather than fail the build
-        mega = load_latest_mega(Path(args.mm_csv).read_text(encoding="utf-8") if args.csv else fetch(MM_URL)) if (args.mm_csv or not args.csv) else None
-    except Exception as err:
-        print(f"Mega Millions latest drawing skipped: {err}", file=sys.stderr)
-    (ROOT / "index.html").write_text(build_home(draws, mega), encoding="utf-8")
+    global HAS_MEGA_PAGE
+    mm_out = ROOT / MM_PATH
+    mm_draws = None
+    if args.mm_csv or not args.csv:
+        try:  # Mega Millions is optional: skip it rather than fail the Powerball build
+            mm_draws = load_mega_draws(Path(args.mm_csv).read_text(encoding="utf-8") if args.csv else fetch(MM_DATA_URL))
+        except Exception as err:
+            print(f"Mega Millions skipped: {err}", file=sys.stderr)
+    mega = mm_draws[0] if mm_draws else None
+    # If this run could not load Mega Millions, an earlier build's page stays up and stays linked.
+    HAS_MEGA_PAGE = bool(mm_draws) or (mm_out / "index.html").exists()
+    if mm_draws:
+        mm_out.mkdir(exist_ok=True)
+        (mm_out / "index.html").write_text(build_mega_frequency(mm_draws), encoding="utf-8")
+    (ROOT / "index.html").write_text(build_home(draws, mega, len(mm_draws) if mm_draws else None), encoding="utf-8")
     out = ROOT / "powerball-number-frequency"
     out.mkdir(exist_ok=True)
     (out / "index.html").write_text(build_frequency(draws), encoding="utf-8")
